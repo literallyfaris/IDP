@@ -2,38 +2,94 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ESP32 Sensor Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AirSense Monitor</title>
     
     <link rel="manifest" href="manifest.json">
-    <!-- Dark theme color for mobile browsers -->
     <meta name="theme-color" content="#0f172a">
-    
-    <!-- Clean, modern font -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="dashboard">
+    <div class="app-container">
+        <!-- Top Header -->
         <header>
-            <h1>System Monitor</h1>
-            <!-- Changed to a badge style -->
-            <div class="status-badge" id="connection-status">Disconnected. Retrying...</div>
+            <div class="header-top">
+                <h1>AirSense</h1>
+                <div class="status-badge" id="connection-status">Disconnected</div>
+            </div>
         </header>
-        
-        <div class="widget-container">
-            <div class="widget temperature-card">
-                <div class="icon">🌡️</div>
-                <h2>Temperature</h2>
-                <div class="value" id="temp-value">--<span class="unit">°C</span></div>
+
+        <!-- VIEW 1: HOME SCREEN -->
+        <main id="view-home" class="view active-view">
+            <div class="section-title">Live Telemetry</div>
+            <div class="widget-container">
+                <div class="widget temperature-card" id="temp-card">
+                    <div class="icon">🌡️</div>
+                    <h2>Temperature</h2>
+                    <div class="value" id="temp-value">--<span class="unit">°C</span></div>
+                </div>
+
+                <div class="widget humidity-card">
+                    <div class="icon">💧</div>
+                    <h2>Humidity</h2>
+                    <div class="value" id="hum-value">--<span class="unit">%</span></div>
+                </div>
             </div>
 
-            <div class="widget humidity-card">
-                <div class="icon">💧</div>
-                <h2>Humidity</h2>
-                <div class="value" id="hum-value">--<span class="unit">%</span></div>
+            <div class="section-title" style="margin-top: 25px;">Quick Controls</div>
+            <div class="control-card">
+                <div class="control-info">
+                    <span class="control-title">Exhaust Fan Override</span>
+                    <span class="control-desc">Manual 12V fan toggle</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="fan-toggle">
+                    <span class="slider"></span>
+                </label>
             </div>
-        </div>
+        </main>
+
+        <!-- VIEW 2: OPTIONS / SETTINGS SCREEN -->
+        <main id="view-options" class="view">
+            <div class="section-title">Hardware Connection</div>
+            <div class="settings-card">
+                <label for="esp-ip">ESP32 IP Address</label>
+                <div class="input-group">
+                    <input type="text" id="esp-ip" placeholder="e.g. 192.168.1.15">
+                    <button id="save-ip-btn" class="btn-primary">Connect</button>
+                </div>
+                <p class="helper-text">Saved locally on this device. No code edits needed.</p>
+            </div>
+
+            <div class="section-title" style="margin-top: 25px;">Alert Thresholds</div>
+            <div class="settings-card">
+                <label for="temp-threshold">High Temp Warning (°C)</label>
+                <div class="input-group">
+                    <input type="number" id="temp-threshold" value="30">
+                    <button id="save-thresh-btn" class="btn-secondary">Set</button>
+                </div>
+            </div>
+
+            <div class="section-title" style="margin-top: 25px;">App Installation</div>
+            <div class="settings-card">
+                <p class="helper-text" style="margin-top: 0;">Install this dashboard as a standalone app on your device.</p>
+                <button id="install-pwa-btn" class="btn-install" style="display: none;">📲 Add to Home Screen</button>
+                <p id="install-status" class="helper-text">If button is hidden, use your browser menu → "Add to Home Screen".</p>
+            </div>
+        </main>
+
+        <!-- Bottom App Navigation Bar -->
+        <nav class="bottom-nav">
+            <button class="nav-btn active" data-target="view-home">
+                <span class="nav-icon">🏠</span>
+                <span class="nav-label">Home</span>
+            </button>
+            <button class="nav-btn" data-target="view-options">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">Options</span>
+            </button>
+        </nav>
     </div>
 
     <script src="app.js"></script>

@@ -1,50 +1,121 @@
-// 1. Register the Service Worker (Required for PWA / Add to Home Screen)
+// 1. Service Worker Registration
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js')
-        .then(() => console.log('Service Worker Registered'));
+    navigator.serviceWorker.register('sw.js');
 }
 
-// 2. Setup WebSocket Connection to ESP32
-// Replace with your ESP32's actual IP address once programmed
-const gateway = `ws://192.168.1.100:81/`; 
+// 2. Tab Navigation Logic (Home vs Options)
+const navButtons = document.querySelectorAll('.nav-btn');
+const views = document.querySelectorAll('.view');
+
+navButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+        // Remove active class from all buttons and views
+        navButtons.forEach(b => b.classList.remove('active'));
+        views.forEach(v => v.classList.remove('active-view'));
+
+        // Activate clicked tab and target view
+        btn.classList.add('active');
+        const targetId = btn.getAttribute('data-target');
+        document.getElementById(targetId).classList.add('active-view');
+    });
+});
+
+// 3. Load Saved Options from LocalStorage
+let espIP = localStorage.getItem('espIP') || '192.168.1.100';
+let tempThreshold = parseFloat(localStorage.getItem('tempThreshold')) || 30;
+
+document.getElementById('esp-ip').value = espIP;
+document.getElementById('temp-threshold').value = tempThreshold;
+
+// Save IP Button
+document.getElementById('save-ip-btn').addEventListener('click', () => {
+    const newIP = document.getElementById('esp-ip').value.trim();
+    if (newIP) {
+        espIP = newIP;
+        localStorage.setItem('espIP', espIP);
+        if (websocket) websocket.close(); // Triggers reconnect with new IP
+        alert('IP Saved! Attempting to connect to ' + espIP);
+    }
+});
+
+// Save Threshold Button
+document.getElementById('save-thresh-btn').addEventListener('click', () => {
+    const newThresh = parseFloat(document.getElementById('temp-threshold').value);
+    if (!isNaN(newThresh)) {
+        tempThreshold = newThresh;
+        localStorage.setItem('tempThreshold', tempThreshold);
+        alert('Temperature alert threshold set to ' + tempThreshold + '°C');
+    }
+});
+
+// 4. WebSocket Connection & Data Handling
 let websocket;
 
 function initWebSocket() {
-    console.log('Trying to open a WebSocket connection...');
+    const gateway = `ws://${espIP}:81/`;
     websocket = new WebSocket(gateway);
-    websocket.onopen = onOpen;
-    websocket.onclose = onClose;
-    websocket.onmessage = onMessage;
+
+    websocket.onopen = () => {
+        const status = document.getElementById('connection-status');
+        status.innerText = "Connected";
+        status.className = "status-badge connected";
+    };
+
+    websocket.onclose = () => {
+        const status = document.getElementById('connection-status');
+        status.innerText = "Disconnected";
+        status.className = "status-badge";
+        setTimeout(initWebSocket, 2500);
+    };
+
+    websocket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        
+        if (data.temp !== undefined) {
+            document.getElementById('temp-value').innerHTML = `${data.temp}<span class="unit">°C</span>`;
+            
+            // Highlight card red if temperature exceeds threshold
+            const tempCard = document.getElementById('temp-card');
+            if (data.temp >= tempThreshold) {
+                tempCard.classList.add('alert');
+            } else {
+                tempCard.classList.remove('alert');
+            }
+        }
+        
+        if (data.hum !== undefined) {
+            document.getElementById('hum-value').innerHTML = `${data.hum}<span class="unit">%</span>`;
+        }
+    };
 }
 
-function onOpen(event) {
-    console.log('Connection opened');
-    const status = document.getElementById('connection-status');
-    status.innerText = "Connected to ESP32";
-    status.className = "status-badge connected"; // Adds the green styling
-}
-
-function onClose(event) {
-    console.log('Connection closed');
-    const status = document.getElementById('connection-status');
-    status.innerText = "Disconnected. Retrying...";
-    status.className = "status-badge"; // Reverts to the red styling
-    setTimeout(initWebSocket, 2000);
-}
-
-// 3. Handle Incoming Data
-function onMessage(event) {
-    // Assuming ESP32 sends a JSON string like: {"temp": 24.5, "hum": 60}
-    const data = JSON.parse(event.data);
-    
-    // Update the HTML widgets instantly
-    if (data.temp !== undefined) {
-        document.getElementById('temp-value').innerText = data.temp + '°C';
+// Send Fan Toggle Command to ESP32
+document.getElementById('fan-toggle').addEventListener('change', (e) => {
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+        const cmd = JSON.stringify({ fan: e.target.checked ? 1 : 0 });
+        websocket.send(cmd);
     }
-    if (data.hum !== undefined) {
-        document.getElementById('hum-value').innerText = data.hum + '%';
-    }
-}
+});
 
-// Start connection when page loads
+// 5. Native "Add to Home Screen" Install Button Handler
+let deferredPrompt;
+const installBtn = document.getElementById('install-pwa-btn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = 'block'; // Show button when browser allows install
+});
+
+installBtn.addEventListener('click', async () => {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+            installBtn.style.display = 'none';
+        }
+        deferredPrompt = null;
+    }
+});
+
 window.addEventListener('load', initWebSocket);

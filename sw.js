@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sensor-dashboard-v1';
+const CACHE_NAME = 'sensor-dashboard-v2';
 const urlsToCache = [
   '/',
   '/index.html',
