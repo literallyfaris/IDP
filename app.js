@@ -6,13 +6,13 @@ import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebase
 
 // Replace these values with your Firebase Project Settings config
 const firebaseConfig = {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-    databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_PROJECT_ID.appspot.com",
-    messagingSenderId: "YOUR_SENDER_ID",
-    appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyBTSUDCAwfP0PtZYYdSBepXhG23dwnFbpY",
+    authDomain: "airsenseidp.firebaseapp.com",
+    databaseURL: "https://airsenseidp-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "airsenseidp",
+    storageBucket: "airsenseidp.firebasestorage.app",
+    messagingSenderId: "212520442619",
+    appId: "1:212520442619:web:488d966f8553b46d7d6e5e"
 };
 
 let db = null;
