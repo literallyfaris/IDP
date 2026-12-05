@@ -67,7 +67,7 @@ function animateBgParticles() {
 }
 animateBgParticles();
 
-// 4. Background Theme Switcher (Saved in LocalStorage)
+// 4. Background Theme Switcher
 const themeButtons = document.querySelectorAll('.theme-btn');
 const savedTheme = localStorage.getItem('bgTheme') || 'theme-aurora';
 
@@ -115,11 +115,98 @@ document.getElementById('save-thresh-btn').addEventListener('click', () => {
     }
 });
 
-// 7. Radial Gauge & Sparkline History State
+// 7. Tenaga Nasional Berhad (TNB) Domestic Tariff A Calculator
+function calculateTNBCost(kwh) {
+    if (kwh <= 0) {
+        return { cost: 0, tierLabel: 'Tier 1 · 21.8 sen/kWh' };
+    }
+
+    let remaining = kwh;
+    let totalRM = 0;
+    let tierLabel = 'Tier 1 · 21.8 sen/kWh';
+
+    // Block 1: First 200 kWh (1 - 200) @ RM 0.218
+    const b1 = Math.min(remaining, 200);
+    totalRM += b1 * 0.218;
+    remaining -= b1;
+
+    // Block 2: Next 100 kWh (201 - 300) @ RM 0.334
+    if (remaining > 0) {
+        tierLabel = 'Tier 2 · 33.4 sen/kWh';
+        const b2 = Math.min(remaining, 100);
+        totalRM += b2 * 0.334;
+        remaining -= b2;
+    }
+
+    // Block 3: Next 300 kWh (301 - 600) @ RM 0.516
+    if (remaining > 0) {
+        tierLabel = 'Tier 3 · 51.6 sen/kWh';
+        const b3 = Math.min(remaining, 300);
+        totalRM += b3 * 0.516;
+        remaining -= b3;
+    }
+
+    // Block 4: Next 300 kWh (601 - 900) @ RM 0.546
+    if (remaining > 0) {
+        tierLabel = 'Tier 4 · 54.6 sen/kWh';
+        const b4 = Math.min(remaining, 300);
+        totalRM += b4 * 0.546;
+        remaining -= b4;
+    }
+
+    // Block 5: Above 900 kWh (901+) @ RM 0.571
+    if (remaining > 0) {
+        tierLabel = 'Tier 5 · 57.1 sen/kWh';
+        totalRM += remaining * 0.571;
+    }
+
+    // TNB Domestic Minimum Monthly Charge is RM 3.00 when usage > 0
+    const finalBill = Math.max(3.00, totalRM);
+    return { cost: finalBill, tierLabel };
+}
+
+// Cumulative Energy State (Saved in LocalStorage)
+let totalKwh = parseFloat(localStorage.getItem('totalKwh')) || 0;
+let lastPowerTimestamp = null;
+
+function renderEnergyAndTNB(currentWatts = 0) {
+    const tnb = calculateTNBCost(totalKwh);
+    document.getElementById('kwh-value').innerHTML = `${totalKwh.toFixed(3)} <small>kWh</small>`;
+    document.getElementById('rm-value').innerText = `RM ${tnb.cost.toFixed(2)}`;
+    document.getElementById('tnb-tier-badge').innerText = tnb.tierLabel;
+
+    // 30-day projection at current wattage: (Watts / 1000) * 24h * 30d
+    const projectedMonthlyKwh = (currentWatts / 1000) * 24 * 30;
+    const projectedTnb = calculateTNBCost(projectedMonthlyKwh);
+    document.getElementById('monthly-est-value').innerText = `RM ${projectedTnb.cost.toFixed(2)}`;
+}
+renderEnergyAndTNB(0);
+
+// Manual kWh Test & Reset Controls in Options
+document.getElementById('apply-kwh-btn').addEventListener('click', () => {
+    const val = parseFloat(document.getElementById('manual-kwh-input').value);
+    if (!isNaN(val) && val >= 0) {
+        totalKwh = val;
+        localStorage.setItem('totalKwh', totalKwh);
+        renderEnergyAndTNB(currentLiveWatts);
+    }
+});
+
+document.getElementById('reset-kwh-btn').addEventListener('click', () => {
+    totalKwh = 0;
+    lastPowerTimestamp = null;
+    localStorage.setItem('totalKwh', 0);
+    document.getElementById('manual-kwh-input').value = '';
+    renderEnergyAndTNB(currentLiveWatts);
+});
+
+// 8. Radial Gauge & Sparkline History State
 const CIRCUMFERENCE = 2 * Math.PI * 50;
 const tempHistory = [];
 const humHistory = [];
+const wattHistory = [];
 const MAX_POINTS = 18;
+let currentLiveWatts = 0;
 
 function setGaugeProgress(ringId, value, min, max) {
     const ring = document.getElementById(ringId);
@@ -163,8 +250,8 @@ function drawSparkline(canvasId, data, strokeColor, fillColor) {
     ctx.fill();
 }
 
-// 8. Main Dashboard Update Function
-function updateDashboard(temp, hum) {
+// 9. Main Dashboard Update Function (Supports Temp, Humidity & Watts)
+function updateDashboard(temp, hum, watts) {
     if (temp !== undefined) {
         document.getElementById('temp-value').innerHTML = `${temp.toFixed(1)}<span class="unit">°C</span>`;
         setGaugeProgress('temp-ring', temp, 0, 50);
@@ -192,6 +279,27 @@ function updateDashboard(temp, hum) {
         drawSparkline('hum-sparkline', humHistory, '#38bdf8', 'rgba(56, 189, 248, 0.12)');
     }
 
+    if (watts !== undefined) {
+        currentLiveWatts = watts;
+        document.getElementById('watt-value').innerHTML = `${Math.round(watts)}<span class="unit">W</span>`;
+        setGaugeProgress('watt-ring', watts, 0, 1500); // Gauge scale: 0W - 1500W
+
+        // Integrate elapsed time to accumulate kWh: (Watts * Hours) / 1000
+        const now = Date.now();
+        if (lastPowerTimestamp !== null) {
+            const elapsedHours = (now - lastPowerTimestamp) / 3600000;
+            totalKwh += (watts * elapsedHours) / 1000;
+            localStorage.setItem('totalKwh', totalKwh);
+        }
+        lastPowerTimestamp = now;
+
+        renderEnergyAndTNB(watts);
+
+        wattHistory.push(watts);
+        if (wattHistory.length > MAX_POINTS) wattHistory.shift();
+        drawSparkline('watt-sparkline', wattHistory, '#facc15', 'rgba(250, 204, 21, 0.12)');
+    }
+
     if (temp !== undefined && hum !== undefined) {
         const comfortText = document.getElementById('comfort-text');
         if (temp >= tempThreshold) {
@@ -204,14 +312,16 @@ function updateDashboard(temp, hum) {
     }
 }
 
-// 9. Exhaust Fan Toggle Animation + Airflow Particle Boost
+// 10. Exhaust Fan Toggle Animation
+let isFanOn = false;
 document.getElementById('fan-toggle').addEventListener('change', (e) => {
+    isFanOn = e.target.checked;
     const spinner = document.getElementById('fan-spinner');
     const statusText = document.getElementById('fan-status-text');
-    if (e.target.checked) {
+    if (isFanOn) {
         spinner.classList.add('spinning');
         statusText.innerText = 'Active — running at 100%';
-        particleSpeedMultiplier = 3.8; // Accelerates background airflow particles
+        particleSpeedMultiplier = 3.8;
     } else {
         spinner.classList.remove('spinning');
         statusText.innerText = 'Manual fan standby';
@@ -219,10 +329,11 @@ document.getElementById('fan-toggle').addEventListener('change', (e) => {
     }
 });
 
-// 10. Live Demo Mode
+// 11. Live Demo Mode (Simulates Temp, Humidity & Wattage)
 let demoInterval = null;
 let simTemp = 26.4;
 let simHum = 58;
+let simWatts = 145;
 
 document.getElementById('demo-toggle').addEventListener('change', (e) => {
     const badge = document.getElementById('connection-status');
@@ -233,24 +344,31 @@ document.getElementById('demo-toggle').addEventListener('change', (e) => {
         badge.classList.add('active');
         statusText.innerText = 'Live Demo';
         modeText.innerText = 'Simulated Stream';
+        lastPowerTimestamp = Date.now();
 
-        updateDashboard(simTemp, simHum);
+        updateDashboard(simTemp, simHum, simWatts);
         demoInterval = setInterval(() => {
             simTemp += (Math.random() - 0.48) * 0.6;
             simHum += (Math.random() - 0.5) * 1.5;
+            const baseLoad = isFanOn ? 185 : 120;
+            simWatts = baseLoad + (Math.random() - 0.5) * 25;
+
             simTemp = Math.max(18, Math.min(38, simTemp));
             simHum = Math.max(30, Math.min(90, simHum));
-            updateDashboard(simTemp, simHum);
+            simWatts = Math.max(10, Math.min(1500, simWatts));
+
+            updateDashboard(simTemp, simHum, simWatts);
         }, 1500);
     } else {
         clearInterval(demoInterval);
+        lastPowerTimestamp = null;
         badge.classList.remove('active');
         statusText.innerText = 'Standby';
         modeText.innerText = 'Awaiting Telemetry';
     }
 });
 
-// 11. Native "Add to Home Screen" Install Button
+// 12. Native "Add to Home Screen" Install Button
 let deferredPrompt;
 const installBtn = document.getElementById('install-pwa-btn');
 

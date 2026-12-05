@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sensor-dashboard-v7';
+const CACHE_NAME = 'sensor-dashboard-v8';
 const urlsToCache = [
   './',
   './index.html',
@@ -8,7 +8,7 @@ const urlsToCache = [
 ];
 
 self.addEventListener('install', event => {
-  self.skipWaiting(); // Activate new Service Worker immediately
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(urlsToCache))
@@ -21,7 +21,7 @@ self.addEventListener('activate', event => {
       return Promise.all(
         cacheNames
           .filter(name => name !== CACHE_NAME)
-          .map(name => caches.delete(name)) // Delete old cached versions
+          .map(name => caches.delete(name))
       );
     }).then(() => self.clients.claim())
   );
