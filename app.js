@@ -1,9 +1,67 @@
-// 1. Service Worker Registration
+// =========================================
+// 1. FIREBASE REALTIME DATABASE CONNECTION
+// =========================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+// Replace these values with your Firebase Project Settings config
+const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT_ID.appspot.com",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID"
+};
+
+let db = null;
+let fanRef = null;
+
+try {
+    if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+        const app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
+
+        // Listen for live sensor & wattage updates: /airsense/telemetry
+        const telemetryRef = ref(db, 'airsense/telemetry');
+        onValue(telemetryRef, (snapshot) => {
+            if (document.getElementById('demo-toggle').checked) return;
+
+            const data = snapshot.val();
+            if (data) {
+                const badge = document.getElementById('connection-status');
+                badge.classList.add('active');
+                document.getElementById('status-text').innerText = 'Firebase Live';
+                document.getElementById('system-mode').innerText = 'Cloud Synced';
+
+                updateDashboard(data.temp, data.hum, data.watts);
+            }
+        });
+
+        // Two-way sync for Exhaust Fan Override: /airsense/controls/fan
+        fanRef = ref(db, 'airsense/controls/fan');
+        const fanToggleEl = document.getElementById('fan-toggle');
+
+        onValue(fanRef, (snapshot) => {
+            const remoteState = Boolean(snapshot.val());
+            if (fanToggleEl.checked !== remoteState) {
+                fanToggleEl.checked = remoteState;
+                fanToggleEl.dispatchEvent(new Event('change'));
+            }
+        });
+    }
+} catch (err) {
+    console.warn('Firebase initialization skipped or invalid config:', err);
+}
+
+// =========================================
+// 2. SERVICE WORKER & LIVE CLOCK
+// =========================================
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js');
 }
 
-// 2. Live Clock in Header
 function updateClock() {
     const now = new Date();
     document.getElementById('live-clock').innerText = now.toLocaleTimeString();
@@ -11,7 +69,9 @@ function updateClock() {
 setInterval(updateClock, 1000);
 updateClock();
 
-// 3. Background Particle Engine
+// =========================================
+// 3. BACKGROUND PARTICLE ENGINE
+// =========================================
 const bgCanvas = document.getElementById('bg-particles');
 const bgCtx = bgCanvas.getContext('2d');
 let particles = [];
@@ -67,7 +127,9 @@ function animateBgParticles() {
 }
 animateBgParticles();
 
-// 4. Background Theme Switcher
+// =========================================
+// 4. THEME & TAB NAVIGATION
+// =========================================
 const themeButtons = document.querySelectorAll('.theme-btn');
 const savedTheme = localStorage.getItem('bgTheme') || 'theme-aurora';
 
@@ -87,7 +149,6 @@ themeButtons.forEach(btn => {
     });
 });
 
-// 5. Tab Navigation Logic
 const navButtons = document.querySelectorAll('.nav-btn');
 const views = document.querySelectorAll('.view');
 
@@ -102,11 +163,14 @@ navButtons.forEach(btn => {
     });
 });
 
-// 6. Threshold & kWh Limit Settings
+// =========================================
+// 5. THRESHOLD & kWh LIMIT SETTINGS
+// =========================================
 let tempThreshold = parseFloat(localStorage.getItem('tempThreshold')) || 30;
 let kwhLimit = parseFloat(localStorage.getItem('kwhLimit')) || 200;
 let isTempAlert = false;
 let isKwhOverLimit = false;
+let currentLiveWatts = 0;
 
 document.getElementById('temp-threshold').value = tempThreshold;
 document.getElementById('kwh-limit-input').value = kwhLimit;
@@ -138,7 +202,9 @@ document.getElementById('save-kwh-limit-btn').addEventListener('click', () => {
     }
 });
 
-// 7. Tenaga Nasional Berhad (TNB) Domestic Tariff A Calculator
+// =========================================
+// 6. TNB DOMESTIC TARIFF A CALCULATOR
+// =========================================
 function calculateTNBCost(kwh) {
     if (kwh <= 0) {
         return { cost: 0, tierLabel: 'Tier 1 · 21.8 sen/kWh' };
@@ -183,15 +249,12 @@ function calculateTNBCost(kwh) {
         totalRM += remaining * 0.571;
     }
 
-    // TNB Domestic Minimum Monthly Charge is RM 3.00 when usage > 0
     const finalBill = Math.max(3.00, totalRM);
     return { cost: finalBill, tierLabel };
 }
 
-// Cumulative Energy State & Over-Limit Check
 let totalKwh = parseFloat(localStorage.getItem('totalKwh')) || 0;
 let lastPowerTimestamp = null;
-let currentLiveWatts = 0;
 
 function renderEnergyAndTNB(currentWatts = 0) {
     const tnb = calculateTNBCost(totalKwh);
@@ -199,12 +262,10 @@ function renderEnergyAndTNB(currentWatts = 0) {
     document.getElementById('rm-value').innerText = `RM ${tnb.cost.toFixed(2)}`;
     document.getElementById('tnb-tier-badge').innerText = tnb.tierLabel;
 
-    // 30-day projection at current wattage
     const projectedMonthlyKwh = (currentWatts / 1000) * 24 * 30;
     const projectedTnb = calculateTNBCost(projectedMonthlyKwh);
     document.getElementById('monthly-est-value').innerText = `RM ${projectedTnb.cost.toFixed(2)}`;
 
-    // Quota Bar & Over-Limit Warning Evaluation
     const pct = (totalKwh / kwhLimit) * 100;
     const clampedPct = Math.min(100, pct);
     const barFill = document.getElementById('quota-bar-fill');
@@ -236,7 +297,6 @@ function renderEnergyAndTNB(currentWatts = 0) {
 }
 renderEnergyAndTNB(0);
 
-// Manual kWh Test & Reset Controls in Options
 document.getElementById('apply-kwh-btn').addEventListener('click', () => {
     const val = parseFloat(document.getElementById('manual-kwh-input').value);
     if (!isNaN(val) && val >= 0) {
@@ -254,7 +314,9 @@ document.getElementById('reset-kwh-btn').addEventListener('click', () => {
     renderEnergyAndTNB(currentLiveWatts);
 });
 
-// 8. Radial Gauge & Sparkline History State
+// =========================================
+// 7. RADIAL GAUGES & SPARKLINE CHARTS
+// =========================================
 const CIRCUMFERENCE = 2 * Math.PI * 50;
 const tempHistory = [];
 const humHistory = [];
@@ -303,18 +365,21 @@ function drawSparkline(canvasId, data, strokeColor, fillColor) {
     ctx.fill();
 }
 
-// 9. Main Dashboard Update Function
+// =========================================
+// 8. MAIN DASHBOARD UPDATE FUNCTION
+// =========================================
 function updateDashboard(temp, hum, watts) {
-    if (temp !== undefined) {
-        document.getElementById('temp-value').innerHTML = `${temp.toFixed(1)}<span class="unit">°C</span>`;
-        setGaugeProgress('temp-ring', temp, 0, 50);
+    if (temp !== undefined && temp !== null) {
+        const numTemp = Number(temp);
+        document.getElementById('temp-value').innerHTML = `${numTemp.toFixed(1)}<span class="unit">°C</span>`;
+        setGaugeProgress('temp-ring', numTemp, 0, 50);
 
-        tempHistory.push(temp);
+        tempHistory.push(numTemp);
         if (tempHistory.length > MAX_POINTS) tempHistory.shift();
         drawSparkline('temp-sparkline', tempHistory, '#f97316', 'rgba(249, 115, 22, 0.12)');
 
         const tempCard = document.getElementById('temp-card');
-        if (temp >= tempThreshold) {
+        if (numTemp >= tempThreshold) {
             tempCard.classList.add('alert');
             isTempAlert = true;
         } else {
@@ -324,40 +389,42 @@ function updateDashboard(temp, hum, watts) {
         syncBackgroundAlertState();
     }
 
-    if (hum !== undefined) {
-        document.getElementById('hum-value').innerHTML = `${Math.round(hum)}<span class="unit">%</span>`;
-        setGaugeProgress('hum-ring', hum, 0, 100);
+    if (hum !== undefined && hum !== null) {
+        const numHum = Number(hum);
+        document.getElementById('hum-value').innerHTML = `${Math.round(numHum)}<span class="unit">%</span>`;
+        setGaugeProgress('hum-ring', numHum, 0, 100);
 
-        humHistory.push(hum);
+        humHistory.push(numHum);
         if (humHistory.length > MAX_POINTS) humHistory.shift();
         drawSparkline('hum-sparkline', humHistory, '#38bdf8', 'rgba(56, 189, 248, 0.12)');
     }
 
-    if (watts !== undefined) {
-        currentLiveWatts = watts;
-        document.getElementById('watt-value').innerHTML = `${Math.round(watts)}<span class="unit">W</span>`;
-        setGaugeProgress('watt-ring', watts, 0, 1500);
+    if (watts !== undefined && watts !== null) {
+        const numWatts = Number(watts);
+        currentLiveWatts = numWatts;
+        document.getElementById('watt-value').innerHTML = `${Math.round(numWatts)}<span class="unit">W</span>`;
+        setGaugeProgress('watt-ring', numWatts, 0, 1500);
 
         const now = Date.now();
         if (lastPowerTimestamp !== null) {
             const elapsedHours = (now - lastPowerTimestamp) / 3600000;
-            totalKwh += (watts * elapsedHours) / 1000;
+            totalKwh += (numWatts * elapsedHours) / 1000;
             localStorage.setItem('totalKwh', totalKwh);
         }
         lastPowerTimestamp = now;
 
-        renderEnergyAndTNB(watts);
+        renderEnergyAndTNB(numWatts);
 
-        wattHistory.push(watts);
+        wattHistory.push(numWatts);
         if (wattHistory.length > MAX_POINTS) wattHistory.shift();
         drawSparkline('watt-sparkline', wattHistory, '#facc15', 'rgba(250, 204, 21, 0.12)');
     }
 
     if (temp !== undefined && hum !== undefined) {
         const comfortText = document.getElementById('comfort-text');
-        if (temp >= tempThreshold) {
+        if (Number(temp) >= tempThreshold) {
             comfortText.innerText = 'High temperature detected — ventilation advised';
-        } else if (hum > 75) {
+        } else if (Number(hum) > 75) {
             comfortText.innerText = 'High humidity levels detected';
         } else {
             comfortText.innerText = 'Optimal indoor air conditions';
@@ -365,12 +432,15 @@ function updateDashboard(temp, hum, watts) {
     }
 }
 
-// 10. Exhaust Fan Toggle Animation
+// =========================================
+// 9. FAN CONTROL, DEMO MODE & PWA INSTALL
+// =========================================
 let isFanOn = false;
 document.getElementById('fan-toggle').addEventListener('change', (e) => {
     isFanOn = e.target.checked;
     const spinner = document.getElementById('fan-spinner');
     const statusText = document.getElementById('fan-status-text');
+
     if (isFanOn) {
         spinner.classList.add('spinning');
         statusText.innerText = 'Active — running at 100%';
@@ -380,9 +450,12 @@ document.getElementById('fan-toggle').addEventListener('change', (e) => {
         statusText.innerText = 'Manual fan standby';
         particleSpeedMultiplier = 1;
     }
+
+    if (fanRef) {
+        set(fanRef, isFanOn ? 1 : 0);
+    }
 });
 
-// 11. Live Demo Mode
 let demoInterval = null;
 let simTemp = 26.4;
 let simHum = 58;
@@ -421,7 +494,6 @@ document.getElementById('demo-toggle').addEventListener('change', (e) => {
     }
 });
 
-// 12. Native "Add to Home Screen" Install Button
 let deferredPrompt;
 const installBtn = document.getElementById('install-pwa-btn');
 
