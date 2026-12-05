@@ -102,9 +102,22 @@ navButtons.forEach(btn => {
     });
 });
 
-// 6. Threshold Settings
+// 6. Threshold & kWh Limit Settings
 let tempThreshold = parseFloat(localStorage.getItem('tempThreshold')) || 30;
+let kwhLimit = parseFloat(localStorage.getItem('kwhLimit')) || 200;
+let isTempAlert = false;
+let isKwhOverLimit = false;
+
 document.getElementById('temp-threshold').value = tempThreshold;
+document.getElementById('kwh-limit-input').value = kwhLimit;
+
+function syncBackgroundAlertState() {
+    if (isTempAlert || isKwhOverLimit) {
+        document.body.classList.add('bg-alert-state');
+    } else {
+        document.body.classList.remove('bg-alert-state');
+    }
+}
 
 document.getElementById('save-thresh-btn').addEventListener('click', () => {
     const newThresh = parseFloat(document.getElementById('temp-threshold').value);
@@ -112,6 +125,16 @@ document.getElementById('save-thresh-btn').addEventListener('click', () => {
         tempThreshold = newThresh;
         localStorage.setItem('tempThreshold', tempThreshold);
         alert('Temperature alert threshold set to ' + tempThreshold + '°C');
+    }
+});
+
+document.getElementById('save-kwh-limit-btn').addEventListener('click', () => {
+    const newLimit = parseFloat(document.getElementById('kwh-limit-input').value);
+    if (!isNaN(newLimit) && newLimit > 0) {
+        kwhLimit = newLimit;
+        localStorage.setItem('kwhLimit', kwhLimit);
+        renderEnergyAndTNB(currentLiveWatts);
+        alert('Electricity usage limit set to ' + kwhLimit + ' kWh');
     }
 });
 
@@ -165,9 +188,10 @@ function calculateTNBCost(kwh) {
     return { cost: finalBill, tierLabel };
 }
 
-// Cumulative Energy State (Saved in LocalStorage)
+// Cumulative Energy State & Over-Limit Check
 let totalKwh = parseFloat(localStorage.getItem('totalKwh')) || 0;
 let lastPowerTimestamp = null;
+let currentLiveWatts = 0;
 
 function renderEnergyAndTNB(currentWatts = 0) {
     const tnb = calculateTNBCost(totalKwh);
@@ -175,10 +199,40 @@ function renderEnergyAndTNB(currentWatts = 0) {
     document.getElementById('rm-value').innerText = `RM ${tnb.cost.toFixed(2)}`;
     document.getElementById('tnb-tier-badge').innerText = tnb.tierLabel;
 
-    // 30-day projection at current wattage: (Watts / 1000) * 24h * 30d
+    // 30-day projection at current wattage
     const projectedMonthlyKwh = (currentWatts / 1000) * 24 * 30;
     const projectedTnb = calculateTNBCost(projectedMonthlyKwh);
     document.getElementById('monthly-est-value').innerText = `RM ${projectedTnb.cost.toFixed(2)}`;
+
+    // Quota Bar & Over-Limit Warning Evaluation
+    const pct = (totalKwh / kwhLimit) * 100;
+    const clampedPct = Math.min(100, pct);
+    const barFill = document.getElementById('quota-bar-fill');
+    const powerCard = document.getElementById('power-card');
+    const energyRow = document.getElementById('energy-metric-row');
+    const overlimitBanner = document.getElementById('kwh-overlimit-banner');
+    const overlimitText = document.getElementById('kwh-overlimit-text');
+
+    barFill.style.width = `${clampedPct}%`;
+    document.getElementById('quota-label').innerText = `Usage Quota: ${pct.toFixed(1)}%`;
+    document.getElementById('quota-limit-display').innerText = `Limit: ${kwhLimit} kWh`;
+
+    if (totalKwh > kwhLimit) {
+        isKwhOverLimit = true;
+        const excess = (totalKwh - kwhLimit).toFixed(3);
+        barFill.classList.add('overlimit');
+        powerCard.classList.add('alert');
+        energyRow.classList.add('overlimit-row');
+        overlimitBanner.style.display = 'flex';
+        overlimitText.innerText = `Used ${totalKwh.toFixed(3)} kWh (+${excess} kWh over your ${kwhLimit} kWh limit)`;
+    } else {
+        isKwhOverLimit = false;
+        barFill.classList.remove('overlimit');
+        powerCard.classList.remove('alert');
+        energyRow.classList.remove('overlimit-row');
+        overlimitBanner.style.display = 'none';
+    }
+    syncBackgroundAlertState();
 }
 renderEnergyAndTNB(0);
 
@@ -206,7 +260,6 @@ const tempHistory = [];
 const humHistory = [];
 const wattHistory = [];
 const MAX_POINTS = 18;
-let currentLiveWatts = 0;
 
 function setGaugeProgress(ringId, value, min, max) {
     const ring = document.getElementById(ringId);
@@ -250,7 +303,7 @@ function drawSparkline(canvasId, data, strokeColor, fillColor) {
     ctx.fill();
 }
 
-// 9. Main Dashboard Update Function (Supports Temp, Humidity & Watts)
+// 9. Main Dashboard Update Function
 function updateDashboard(temp, hum, watts) {
     if (temp !== undefined) {
         document.getElementById('temp-value').innerHTML = `${temp.toFixed(1)}<span class="unit">°C</span>`;
@@ -263,11 +316,12 @@ function updateDashboard(temp, hum, watts) {
         const tempCard = document.getElementById('temp-card');
         if (temp >= tempThreshold) {
             tempCard.classList.add('alert');
-            document.body.classList.add('bg-alert-state');
+            isTempAlert = true;
         } else {
             tempCard.classList.remove('alert');
-            document.body.classList.remove('bg-alert-state');
+            isTempAlert = false;
         }
+        syncBackgroundAlertState();
     }
 
     if (hum !== undefined) {
@@ -282,9 +336,8 @@ function updateDashboard(temp, hum, watts) {
     if (watts !== undefined) {
         currentLiveWatts = watts;
         document.getElementById('watt-value').innerHTML = `${Math.round(watts)}<span class="unit">W</span>`;
-        setGaugeProgress('watt-ring', watts, 0, 1500); // Gauge scale: 0W - 1500W
+        setGaugeProgress('watt-ring', watts, 0, 1500);
 
-        // Integrate elapsed time to accumulate kWh: (Watts * Hours) / 1000
         const now = Date.now();
         if (lastPowerTimestamp !== null) {
             const elapsedHours = (now - lastPowerTimestamp) / 3600000;
@@ -329,7 +382,7 @@ document.getElementById('fan-toggle').addEventListener('change', (e) => {
     }
 });
 
-// 11. Live Demo Mode (Simulates Temp, Humidity & Wattage)
+// 11. Live Demo Mode
 let demoInterval = null;
 let simTemp = 26.4;
 let simHum = 58;

@@ -124,7 +124,7 @@ body {
 
 body.bg-alert-state .orb-1,
 body.bg-alert-state .orb-3 {
-    background: rgba(239, 68, 68, 0.25);
+    background: rgba(239, 68, 68, 0.28);
 }
 
 /* Theme Variations */
@@ -157,7 +157,7 @@ body.theme-minimal #bg-particles {
 }
 
 header {
-    margin-bottom: 22px;
+    margin-bottom: 18px;
 }
 
 .header-top {
@@ -237,6 +237,39 @@ h1 {
     0% { transform: scale(0.95); opacity: 1; }
     50% { transform: scale(1.35); opacity: 0.5; }
     100% { transform: scale(0.95); opacity: 1; }
+}
+
+/* Over-Limit Electricity Warning Banner */
+.overlimit-banner {
+    margin-bottom: 16px;
+    background: rgba(239, 68, 68, 0.16);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(239, 68, 68, 0.65);
+    box-shadow: 0 0 24px rgba(239, 68, 68, 0.25);
+    border-radius: 18px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    animation: alertPulse 1.5s infinite;
+}
+
+.overlimit-icon {
+    font-size: 1.5rem;
+}
+
+.overlimit-title {
+    display: block;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #f87171;
+    font-weight: 800;
+}
+
+.overlimit-desc {
+    font-size: 0.85rem;
+    color: #fecaca;
 }
 
 /* View Transitions */
@@ -377,7 +410,7 @@ h1 {
 .sparkline {
     width: 100%;
     height: 32px;
-    margin-top: 4px;
+    margin-top: 6px;
     opacity: 0.9;
 }
 
@@ -399,7 +432,7 @@ h1 {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin: 4px 0 6px 0;
+    margin: 4px 0 10px 0;
 }
 
 .power-gauge {
@@ -435,6 +468,11 @@ h1 {
     border-color: rgba(16, 185, 129, 0.28);
 }
 
+.metric-row.overlimit-row {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
 .metric-label {
     font-size: 0.75rem;
     color: #94a3b8;
@@ -457,6 +495,40 @@ h1 {
     font-size: 1.05rem;
     font-weight: 800;
     color: #34d399;
+}
+
+/* kWh Limit Quota Progress Bar */
+.quota-wrapper {
+    width: 100%;
+    margin: 4px 0 4px 0;
+}
+
+.quota-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    margin-bottom: 5px;
+}
+
+.quota-track {
+    width: 100%;
+    height: 7px;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 99px;
+    overflow: hidden;
+}
+
+.quota-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #10b981, #facc15);
+    border-radius: 99px;
+    transition: width 0.4s ease, background 0.3s ease;
+}
+
+.quota-fill.overlimit {
+    background: linear-gradient(90deg, #f97316, #ef4444);
 }
 
 /* Environment Comfort Banner */

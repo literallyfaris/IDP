@@ -43,6 +43,15 @@
 
         <!-- VIEW 1: HOME SCREEN -->
         <main id="view-home" class="view active-view">
+            <!-- Over-Limit Electricity Warning Banner (Hidden until kWh exceeds limit) -->
+            <div class="overlimit-banner" id="kwh-overlimit-banner" style="display: none;">
+                <div class="overlimit-icon">⚠️</div>
+                <div class="overlimit-info">
+                    <span class="overlimit-title">Electricity Usage Over Limit!</span>
+                    <span class="overlimit-desc" id="kwh-overlimit-text">Exceeded your kWh quota.</span>
+                </div>
+            </div>
+
             <div class="section-title">Live Telemetry</div>
             
             <div class="widget-container">
@@ -125,7 +134,7 @@
 
                         <!-- Right: Energy & RM Cost Readouts -->
                         <div class="tnb-metrics">
-                            <div class="metric-row">
+                            <div class="metric-row" id="energy-metric-row">
                                 <span class="metric-label">Energy Used</span>
                                 <span class="metric-val" id="kwh-value">0.000 <small>kWh</small></span>
                             </div>
@@ -137,6 +146,17 @@
                                 <span class="metric-label">30-Day Est. (at current W)</span>
                                 <span class="metric-val" id="monthly-est-value">RM 0.00</span>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- kWh Limit Progress Bar -->
+                    <div class="quota-wrapper">
+                        <div class="quota-header">
+                            <span id="quota-label">Usage Quota: 0%</span>
+                            <span id="quota-limit-display">Limit: 200 kWh</span>
+                        </div>
+                        <div class="quota-track">
+                            <div class="quota-fill" id="quota-bar-fill" style="width: 0%;"></div>
                         </div>
                     </div>
 
@@ -171,7 +191,23 @@
 
         <!-- VIEW 2: OPTIONS / SETTINGS SCREEN -->
         <main id="view-options" class="view">
-            <div class="section-title">Energy & TNB Tariff Meter</div>
+            <div class="section-title">Alert Thresholds</div>
+            <div class="settings-card">
+                <label for="kwh-limit-input">Electricity Usage Limit (kWh)</label>
+                <div class="input-group">
+                    <input type="number" id="kwh-limit-input" step="1" min="1" value="200">
+                    <button id="save-kwh-limit-btn" class="btn-secondary">Set Limit</button>
+                </div>
+                <p class="helper-text" style="margin-bottom: 16px;">Triggers a dashboard warning banner when energy usage exceeds this limit.</p>
+
+                <label for="temp-threshold">High Temp Warning (°C)</label>
+                <div class="input-group">
+                    <input type="number" id="temp-threshold" value="30">
+                    <button id="save-thresh-btn" class="btn-secondary">Set</button>
+                </div>
+            </div>
+
+            <div class="section-title" style="margin-top: 22px;">Energy & TNB Tariff Meter</div>
             <div class="settings-card">
                 <label for="manual-kwh-input">Simulate / Set Cumulative Usage (kWh)</label>
                 <div class="input-group">
@@ -203,15 +239,6 @@
                         <input type="checkbox" id="demo-toggle">
                         <span class="slider"></span>
                     </label>
-                </div>
-            </div>
-
-            <div class="section-title" style="margin-top: 22px;">Alert Thresholds</div>
-            <div class="settings-card">
-                <label for="temp-threshold">High Temp Warning (°C)</label>
-                <div class="input-group">
-                    <input type="number" id="temp-threshold" value="30">
-                    <button id="save-thresh-btn" class="btn-secondary">Set</button>
                 </div>
             </div>
 
